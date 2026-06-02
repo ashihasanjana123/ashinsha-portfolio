@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>StreamBox Pro</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#111;
+color:white;
+}
+
+/* PAGES */
+.page{display:none}
+
+/* LOGIN / REGISTER */
+.center{
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+}
+
+.box{
+width:360px;
+padding:20px;
+border-radius:15px;
+background:#1c1c1c;
+text-align:center;
+}
+
+input{
+width:100%;
+padding:12px;
+margin:6px 0;
+border:none;
+border-radius:10px;
+background:#222;
+color:white;
+}
+
+button{
+width:100%;
+padding:10px;
+border:none;
+border-radius:10px;
+background:#ff3b3b;
+color:white;
+cursor:pointer;
+}
+
+/* ERROR SCREEN */
+#errorBox{
+position:fixed;
+top:20px;
+right:20px;
+background:red;
+padding:10px 15px;
+border-radius:10px;
+display:none;
+z-index:999;
+}
+
+/* NAV */
+nav{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:12px;
+background:#000;
+}
+
+.logo{color:red;font-weight:bold}
+
+/* MENU */
+#menu{
+position:absolute;
+right:10px;
+top:50px;
+background:#222;
+padding:10px;
+border-radius:10px;
+display:none;
+}
+
+#menu p{
+cursor:pointer;
+margin:8px 0;
+}
+
+/* USER UI */
+.container{
+display:grid;
+grid-template-columns:200px 1fr;
+height:100vh;
+}
+
+.sidebar{
+background:#000;
+padding:10px;
+}
+
+.sidebar p{
+cursor:pointer;
+padding:10px;
+border-radius:8px;
+}
+
+.sidebar p:hover{
+background:#222;
+}
+
+.content{
+padding:10px;
+}
+
+.videos{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:15px;
+padding:10px;
+}
+
+.card{
+background:#1c1c1c;
+padding:10px;
+border-radius:10px;
+}
+
+/* ADMIN */
+.adminCard{
+background:#222;
+padding:10px;
+margin:10px;
+border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- ERROR -->
+<div id="errorBox"></div>
+
+<!-- LOGIN -->
+<div id="loginPage" class="center">
+<div class="box">
+<h2>Login</h2>
+
+<input id="loginUser" placeholder="Username">
+<input id="loginPass" type="password" placeholder="Password">
+
+<button onclick="login()">Login</button>
+<p onclick="showRegister()" style="cursor:pointer;color:gray">Create account</p>
+</div>
+</div>
+
+<!-- REGISTER -->
+<div id="registerPage" class="center" style="display:none">
+<div class="box">
+<h2>Register</h2>
+
+<input id="r_user" placeholder="Username">
+<input id="r_email" placeholder="Email">
+<input id="r_pass" type="password" placeholder="Password">
+<input id="r_cpass" type="password" placeholder="Confirm Password">
+
+<button onclick="register()">Register</button>
+<p onclick="showLogin()" style="cursor:pointer;color:gray">Back to login</p>
+</div>
+</div>
+
+<!-- USER UI -->
+<div id="userPage" class="page">
+
+<div class="container">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+<h3>Menu</h3>
+<p onclick="showVideos()">🎥 Videos</p>
+<p onclick="logout()">🚪 Logout</p>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+<nav>
+<div class="logo">▶ StreamBox</div>
+<div onclick="toggleMenu()" style="cursor:pointer">⋮</div>
+</nav>
+
+<div id="menu">
+<p onclick="logout()">Logout</p>
+</div>
+
+<div class="box" style="margin:10px">
+<h3>Upload Video</h3>
+<input id="videoUrl" placeholder="Video URL">
+<button onclick="addVideo()">Upload</button>
+</div>
+
+<div class="videos" id="videoBox"></div>
+
+</div>
+</div>
+</div>
+
+<!-- ADMIN -->
+<div id="adminPage" class="page">
+
+<nav>
+<div class="logo">👑 ADMIN PANEL</div>
+<button onclick="logout()" style="width:120px">Logout</button>
+</nav>
+
+<div id="adminBox"></div>
+
+</div>
+
+<script>
+
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let currentUser = null;
+
+/* default admin */
+if(!users.find(u=>u.role==="admin")){
+users.push({
+username:"admin",
+password:"1234",
+role:"admin",
+videos:[]
+});
+save();
+}
+
+/* SAVE */
+function save(){
+localStorage.setItem("users", JSON.stringify(users));
+}
+
+/* ERROR */
+function showError(msg){
+let e = document.getElementById("errorBox");
+e.innerText = msg;
+e.style.display="block";
+setTimeout(()=>e.style.display="none",2000);
+}
+
+/* REGISTER */
+function register(){
+
+let u = r_user.value;
+let e = r_email.value;
+let p = r_pass.value;
+let c = r_cpass.value;
+
+if(!u || !e || !p || !c){
+showError("Fill all fields");
+return;
+}
+
+if(p !== c){
+showError("Passwords not match");
+return;
+}
+
+if(users.find(x=>x.username===u)){
+showError("User exists");
+return;
+}
+
+users.push({
+username:u,
+email:e,
+password:p,
+role:"user",
+videos:[]
+});
+
+save();
+
+registerPage.style.display="none";
+loginPage.style.display="flex";
+}
+
+/* LOGIN */
+function login(){
+
+let u = loginUser.value;
+let p = loginPass.value;
+
+/* ADMIN */
+if(u==="admin" && p==="1234"){
+loginPage.style.display="none";
+adminPage.style.display="block";
+loadAdmin();
+return;
+}
+
+/* USER */
+let user = users.find(x=>x.username===u && x.password===p && x.role==="user");
+
+if(!user){
+showError("Wrong username or password");
+return;
+}
+
+currentUser = user;
+
+loginPage.style.display="none";
+userPage.style.display="block";
+
+loadVideos();
+}
+
+/* ADD VIDEO */
+function addVideo(){
+
+let url = videoUrl.value;
+if(!url) return;
+
+currentUser.videos.push({
+url,
+likes:0
+});
+
+updateUser();
+loadVideos();
+}
+
+/* UPDATE */
+function updateUser(){
+
+let i = users.findIndex(u=>u.username===currentUser.username);
+users[i] = currentUser;
+
+save();
+}
+
+/* LOAD VIDEOS */
+function loadVideos(){
+
+videoBox.innerHTML="";
+
+currentUser.videos.forEach(v=>{
+
+videoBox.innerHTML += `
+<div class="card">
+<video width="100%" controls src="${v.url}"></video>
+<p>❤️ ${v.likes}</p>
+</div>
+`;
+});
+}
+
+/* ADMIN */
+function loadAdmin(){
+
+adminBox.innerHTML="";
+
+users.forEach((u,i)=>{
+
+if(u.role==="admin") return;
+
+adminBox.innerHTML += `
+<div class="adminCard">
+<h3>👤 ${u.username}</h3>
+<p>📧 ${u.email}</p>
+<p>🔑 ${u.password}</p>
+<p>🎥 Videos: ${u.videos.length}</p>
+<button onclick="deleteUser(${i})">Delete</button>
+</div>
+`;
+});
+}
+
+/* DELETE USER */
+function deleteUser(i){
+users.splice(i,1);
+save();
+loadAdmin();
+}
+
+/* MENU */
+function toggleMenu(){
+menu.style.display = menu.style.display==="block"?"none":"block";
+}
+
+/* LOGOUT (FIXED) */
+function logout(){
+currentUser = null;
+loginPage.style.display="flex";
+userPage.style.display="none";
+adminPage.style.display="none";
+}
+
+/* SWITCH */
+function showRegister(){
+loginPage.style.display="none";
+registerPage.style.display="flex";
+}
+
+function showLogin(){
+registerPage.style.display="none";
+loginPage.style.display="flex";
+}
+
+function showVideos(){
+loadVideos();
+}
+
+</script>
+
+</body>
+</html>
